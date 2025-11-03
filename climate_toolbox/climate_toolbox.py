@@ -167,27 +167,11 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
                 break
 
         while (da.isnull()).isel(**{
-                lat_name: imax_lat,
-                lon_name: slice(imin_lon, imax_lon)}).any():
-
-            imax_lat = min(imax_lat + 1, len(da.coords[lat_name]) - 1)
-            if imax_lat == len(da.coords[lat_name]) - 1:
-                break
-
-        while (da.isnull()).isel(**{
                 lat_name: slice(imin_lat, imax_lat),
                 lon_name: imin_lon}).any():
 
             imin_lon = max(imin_lon - 1, 0)
             if imin_lon == 0:
-                break
-
-        while (da.isnull()).isel(**{
-                lat_name: slice(imin_lat, imax_lat),
-                lon_name: imax_lon}).any():
-
-            imax_lon = min(imax_lon + 1, len(da.lon) - 1)
-            if imax_lon == len(da.lon) - 1:
                 break
 
         ravel_lats, ravel_lons = (
