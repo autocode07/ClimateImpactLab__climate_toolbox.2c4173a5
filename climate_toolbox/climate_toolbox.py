@@ -246,7 +246,7 @@ def _standardize_longitude_dimension(ds, lon_names=['lon', 'longitude']):
 
     # Adjust lat and lon to make sure they are within (-90, 90) and (-180, 180)
     ds['_longitude_adjusted'] = (
-        (ds._longitude - 360)
+        (ds._longitude + 360)
         .where(ds._longitude > 180)
         .fillna(ds._longitude))
 
