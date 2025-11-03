@@ -27,17 +27,9 @@ Private Functions
 '''
 
 
-def _fill_holes_xr(
-        ds,
-        varname,
-        broadcast_dims=('time',),
-        lon_name='lon',
-        lat_name='lat',
-        gridsize=0.25,
-        minlat=-85,
-        maxlat=85,
-        method='linear'):
-    '''
+def _fill_holes_xr(ds, varname, broadcast_dims=('time',), lon_name='lon',
+    lat_name='lat', gridsize=0.25, minlat=-85, maxlat=85, method='linear'):
+    """
     Fill NA values inplace in a gridded dataset
 
     Parameters
@@ -71,37 +63,61 @@ def _fill_holes_xr(
 
     method :
 
-    '''
-    if isinstance(broadcast_dims, string_types):
-        broadcast_dims = (broadcast_dims, )
-
-    # remove infinite values
-    ds[varname] = (
-        ds[varname]
-        .where(~np.isinf(ds[varname]))
-        .where(ds[varname] < 1e10))
-
-    for indexers in itertools.product(*tuple(
-            [range(len(ds.coords[c])) for c in broadcast_dims])):
-
-        slicer_dict = dict(zip(broadcast_dims, indexers))
-
-        slicer = tuple([
-                slicer_dict[c]
-                if c in broadcast_dims
-                else slice(None, None, None)
-                for c in ds[varname].dims])
-
-        sliced = ds[varname].values.__getitem__(slicer)
-
-        if not np.isnan(sliced).any():
-            continue
-
-        iterative_fill_holes(
-            da=ds[varname][slicer_dict],
-            lat_name=lat_name,
-            lon_name=lon_name,
-            method=method)
+    """
+    
+    # Get the variable to be interpolated
+    var = ds[varname]
+    
+    # Apply latitude bounds filter
+    lat_mask = (ds[lat_name] >= minlat) & (ds[lat_name] <= maxlat)
+    
+    # Get all dimensions except lat/lon for broadcasting
+    other_dims = [dim for dim in var.dims if dim not in [lat_name, lon_name]]
+    
+    # Filter to only the broadcast dimensions that exist in the variable
+    broadcast_dims_filtered = [dim for dim in broadcast_dims if dim in other_dims]
+    
+    if not broadcast_dims_filtered:
+        # No broadcast dimensions, just apply to the entire 2D grid
+        if lat_name in var.dims and lon_name in var.dims:
+            # Apply latitude mask and interpolate
+            var_subset = var.where(lat_mask, drop=True)
+            if var_subset.isnull().any():
+                iterative_fill_holes(var_subset, lat_name=lat_name, lon_name=lon_name, method=method)
+                # Update the original dataset in the valid latitude range
+                ds[varname].loc[{lat_name: var_subset[lat_name]}] = var_subset
+    else:
+        # Get all combinations of broadcast dimensions
+        broadcast_coords = []
+        for dim in broadcast_dims_filtered:
+            if dim in var.dims:
+                broadcast_coords.append(var[dim].values)
+            
+        if broadcast_coords:
+            # Iterate over all combinations of broadcast dimension values
+            for coord_combo in itertools.product(*broadcast_coords):
+                # Create selection dictionary
+                sel_dict = dict(zip(broadcast_dims_filtered, coord_combo))
+                
+                # Select the 2D slice
+                var_slice = var.sel(sel_dict)
+                
+                # Apply latitude mask
+                if lat_name in var_slice.dims:
+                    var_slice = var_slice.where(lat_mask, drop=True)
+                
+                # Check if this slice has any NaN values and both required dimensions
+                if (lat_name in var_slice.dims and lon_name in var_slice.dims and 
+                    var_slice.isnull().any()):
+                    
+                    # Apply hole filling
+                    iterative_fill_holes(var_slice, lat_name=lat_name, lon_name=lon_name, method=method)
+                    
+                    # Update the original dataset
+                    update_dict = sel_dict.copy()
+                    if lat_name in var_slice.dims:
+                        update_dict[lat_name] = var_slice[lat_name]
+                    ds[varname].loc[update_dict] = var_slice
 
 
 def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
