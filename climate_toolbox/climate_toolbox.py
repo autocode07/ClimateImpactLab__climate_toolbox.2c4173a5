@@ -81,28 +81,6 @@ def _fill_holes_xr(
         .where(~np.isinf(ds[varname]))
         .where(ds[varname] < 1e10))
 
-    for indexers in itertools.product(*tuple(
-            [range(len(ds.coords[c])) for c in broadcast_dims])):
-
-        slicer_dict = dict(zip(broadcast_dims, indexers))
-
-        slicer = tuple([
-                slicer_dict[c]
-                if c in broadcast_dims
-                else slice(None, None, None)
-                for c in ds[varname].dims])
-
-        sliced = ds[varname].values.__getitem__(slicer)
-
-        if not np.isnan(sliced).any():
-            continue
-
-        iterative_fill_holes(
-            da=ds[varname][slicer_dict],
-            lat_name=lat_name,
-            lon_name=lon_name,
-            method=method)
-
 
 def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
     '''
