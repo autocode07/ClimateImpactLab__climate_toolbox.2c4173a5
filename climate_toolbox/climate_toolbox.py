@@ -197,7 +197,6 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
         inds_lon, inds_lat = np.where(
                 (ravel_lats >= ravel_lats[imin_lat]) &
                 (ravel_lats <= ravel_lats[imax_lat]) &
-                (ravel_lons >= ravel_lons[imin_lon]) &
                 (ravel_lons <= ravel_lons[imax_lon]))
 
         var_box = var[inds_lat, inds_lon]
