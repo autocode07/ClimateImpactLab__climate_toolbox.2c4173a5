@@ -287,9 +287,6 @@ def _prepare_spatial_weights_data(weights_file=None):
 
         api = datafs.get_api()
         archive = api.get_archive(weights_file)
-
-        with archive.open('r') as f:
-            df = pd.read_csv(f)
     else:
         df = pd.read_csv(weights_file)
 
