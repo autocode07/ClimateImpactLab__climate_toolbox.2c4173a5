@@ -218,7 +218,7 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
 
 
 def _standardize_longitude_dimension(ds, lon_names=['lon', 'longitude']):
-    '''
+    """
     Rescales the lat and lon coordinates to ensure lat is within (-90,90)
     and lon is within (-180, 180). Renames coordinates
     from lon to longitude and from lat to latitude. Sorts any new
@@ -235,32 +235,61 @@ def _standardize_longitude_dimension(ds, lon_names=['lon', 'longitude']):
     .. note:: this will be unnecessary if we standardize inputs. We can
     scale the longitude dim to between (-180, 180)
 
-    '''
-
-    dims = np.array(ds.dims)
-
-    assert len(dims[np.in1d(dims, lon_names)]) == 1
-    _lon_coord = dims[np.in1d(dims, ['longitude', 'lon'])][0]
-
-    ds = ds.rename({_lon_coord: '_longitude'})
-
-    # Adjust lat and lon to make sure they are within (-90, 90) and (-180, 180)
-    ds['_longitude_adjusted'] = (
-        (ds._longitude - 360)
-        .where(ds._longitude > 180)
-        .fillna(ds._longitude))
-
-    # reassign the new coords to as the main lon coords
-    ds = (
-        ds
-        .swap_dims({'_longitude': '_longitude_adjusted'})
-        .reindex({'_longitude_adjusted': sorted(ds._longitude_adjusted)}))
-
-    if '_longitude' in ds.dims:
-        ds = ds.drop('_longitude')
-
-    ds = ds.rename({'_longitude_adjusted': _lon_coord})
-
+    """
+    import numpy as np
+    
+    # Make a copy to avoid modifying the original dataset
+    ds = ds.copy()
+    
+    # Find longitude coordinate
+    lon_coord = None
+    for lon_name in lon_names:
+        if lon_name in ds.coords:
+            lon_coord = lon_name
+            break
+    
+    # Find latitude coordinate
+    lat_coord = None
+    lat_names = ['lat', 'latitude']
+    for lat_name in lat_names:
+        if lat_name in ds.coords:
+            lat_coord = lat_name
+            break
+    
+    # Standardize longitude
+    if lon_coord is not None:
+        lon_values = ds.coords[lon_coord].values
+        
+        # Convert longitude from 0-360 to -180-180 if needed
+        lon_values = np.where(lon_values > 180, lon_values - 360, lon_values)
+        
+        # Update the coordinate values
+        ds = ds.assign_coords({lon_coord: lon_values})
+        
+        # Rename to 'longitude' if not already
+        if lon_coord != 'longitude':
+            ds = ds.rename({lon_coord: 'longitude'})
+        
+        # Sort longitude coordinate
+        ds = ds.sortby('longitude')
+    
+    # Standardize latitude
+    if lat_coord is not None:
+        lat_values = ds.coords[lat_coord].values
+        
+        # Ensure latitude is within (-90, 90) - clip values if necessary
+        lat_values = np.clip(lat_values, -90, 90)
+        
+        # Update the coordinate values
+        ds = ds.assign_coords({lat_coord: lat_values})
+        
+        # Rename to 'latitude' if not already
+        if lat_coord != 'latitude':
+            ds = ds.rename({lat_coord: 'latitude'})
+        
+        # Sort latitude coordinate
+        ds = ds.sortby('latitude')
+    
     return ds
 
 
