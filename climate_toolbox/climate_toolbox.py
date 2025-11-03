@@ -256,9 +256,6 @@ def _standardize_longitude_dimension(ds, lon_names=['lon', 'longitude']):
         .swap_dims({'_longitude': '_longitude_adjusted'})
         .reindex({'_longitude_adjusted': sorted(ds._longitude_adjusted)}))
 
-    if '_longitude' in ds.dims:
-        ds = ds.drop('_longitude')
-
     ds = ds.rename({'_longitude_adjusted': _lon_coord})
 
     return ds
