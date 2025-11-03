@@ -123,13 +123,9 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
     Returns
         DataArray
     '''
-
-    attempts = 0
     max_attempts = 10
 
     while da.isnull().any():
-
-        attempts += 1
 
         if attempts > max_attempts:
             warnings.warn(
@@ -138,8 +134,6 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
             break
 
         var = np.ma.masked_invalid(da.values)
-
-        missing = np.where((var.mask))
         mp = np.zeros(var.shape)
         mp[missing] = 1
 
@@ -151,7 +145,6 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
         ipatch = np.random.choice(range(n_ptch))
 
         ilat = np.where((ptch == ipatch).any(axis=1))[0]
-        imin_lat = min(ilat)
         imax_lat = max(ilat)
 
         ilon = np.where((ptch == ipatch).any(axis=0))[0]
@@ -177,8 +170,6 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
         while (da.isnull()).isel(**{
                 lat_name: slice(imin_lat, imax_lat),
                 lon_name: imin_lon}).any():
-
-            imin_lon = max(imin_lon - 1, 0)
             if imin_lon == 0:
                 break
 
@@ -193,12 +184,6 @@ def iterative_fill_holes(da, lat_name='lat', lon_name='lon', method='linear'):
         ravel_lats, ravel_lons = (
             np.meshgrid(
                 da.coords[lat_name].values, da.coords[lon_name].values))
-
-        inds_lon, inds_lat = np.where(
-                (ravel_lats >= ravel_lats[imin_lat]) &
-                (ravel_lats <= ravel_lats[imax_lat]) &
-                (ravel_lons >= ravel_lons[imin_lon]) &
-                (ravel_lons <= ravel_lons[imax_lon]))
 
         var_box = var[inds_lat, inds_lon]
         lat_box = ravel_lats[inds_lon, inds_lat]
